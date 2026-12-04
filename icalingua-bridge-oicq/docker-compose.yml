@@ -5,7 +5,30 @@ services:
         build:
             context: ..
             dockerfile: Dockerfile
-        command: 'node build'
+        command:
+            - /bin/sh
+            - -ec
+            - |
+                node <<'BIFROST_CONFIG_CHECK'
+                const fs = require('node:fs')
+                const yaml = require('/app/build/node_modules/yaml')
+                let key
+                try {
+                    key = yaml.parse(fs.readFileSync('/app/config.yaml', 'utf8'))?.pubKey
+                } catch {
+                    console.error('Bifrost: could not read a valid /app/config.yaml')
+                    process.exit(1)
+                }
+                if (typeof key !== 'string' || key.length !== 64 || /[^\da-f]/i.test(key)) {
+                    console.error('Bifrost: config.yaml requires a 64-character hexadecimal pubKey')
+                    process.exit(1)
+                }
+                if (key.toLowerCase() === '207a067892821e25d770f1fba0c47c11ff4b813e54162ece9eb839e076231ab6') {
+                    console.error('Bifrost: the bundled test public key is not allowed')
+                    process.exit(1)
+                }
+                BIFROST_CONFIG_CHECK
+                exec node build
         environment:
             - TZ=Asia/Shanghai
         volumes:
@@ -15,10 +38,13 @@ services:
             - ./data/config:/app/data
             # bridge 挂载配置文件
             - type: bind
-              source: ./config.yaml # 挂载的文件
+              source: '${BIFROST_CONFIG_FILE:?Set BIFROST_CONFIG_FILE to your Bridge config.yaml}'
               target: /app/config.yaml
+              read_only: true
+              bind:
+                  create_host_path: false
         ports:
-            # Use a TLS reverse proxy and replace the bundled test key before remote access.
+            # Use a TLS reverse proxy for remote access.
             - '127.0.0.1:6789:6789'
         networks:
             - icalingua-bridge-oicq-network
