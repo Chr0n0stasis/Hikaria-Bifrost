@@ -1,9 +1,10 @@
-version: '3'
-
 services:
     icalingua-bridge-oicq:
         container_name: icalingua-bridge-oicq
-        image: icalinguaplusplus/icalingua-bridge-oicq:latest
+        # Build this fork from the workspace root, not the upstream image.
+        build:
+            context: ..
+            dockerfile: Dockerfile
         command: 'node build'
         environment:
             - TZ=Asia/Shanghai
@@ -17,7 +18,8 @@ services:
               source: ./config.yaml # 挂载的文件
               target: /app/config.yaml
         ports:
-            - '6789:6789'
+            # Use a TLS reverse proxy and replace the bundled test key before remote access.
+            - '127.0.0.1:6789:6789'
         networks:
             - icalingua-bridge-oicq-network
         restart: always
